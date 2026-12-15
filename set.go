@@ -104,6 +104,9 @@ func set(ptr interface{}, pending *pendingDefault, path *walking) error {
 	}
 	here.leave()
 
+	if path == nil && reflect.TypeOf(ptr).Name() != "" {
+		ptr = v.Addr().Interface()
+	}
 	// A SetDefaults promoted from an embedded field is that field's, and the loop above has dealt with
 	// it there, just as for a named field. Calling it through the struct as well would run it again.
 	if s, ok := ptr.(Setter); ok && !hasPromotedSetter(t) {

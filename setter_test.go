@@ -106,6 +106,16 @@ func TestSetter_CalledOnRoot(t *testing.T) {
 	assert.Equal(t, "name", got.Name, "tags are applied before the setter runs")
 }
 
+func TestSetter_CalledOnNamedRootPointer(t *testing.T) {
+	type namedPointer *setterBar
+	var got setterBar
+
+	require.NoError(t, defaults.Set(namedPointer(&got)))
+
+	assert.Equal(t, 456, got.Bar)
+	assert.Equal(t, "name", got.Name)
+}
+
 func TestSetter_CalledOnStructField(t *testing.T) {
 	type sample struct {
 		Struct setterBar
