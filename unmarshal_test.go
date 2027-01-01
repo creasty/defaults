@@ -1,7 +1,6 @@
 package defaults
 
 import (
-	"errors"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -13,7 +12,7 @@ import (
 // them. What Set makes of them is pinned from outside, in set_unmarshaler_test.go.
 //
 // The fixtures record what they were offered, so a test can tell an unmarshaler that was never asked
-// from one that was asked and took it, and each carries the error it refuses with, so a test can name
+// from one that was asked and took it, and each returns a distinct error when it refuses, so a test can name
 // the rejection it expects back. They are package-level because each carries a method, and named with
 // a file-unique prefix.
 
@@ -50,12 +49,13 @@ func (u *unmarshalBoth) UnmarshalJSON(data []byte) error {
 }
 
 // unmarshalTextRejects refuses every value from UnmarshalText, and takes it by UnmarshalJSON.
-type unmarshalTextRejects struct {
-	refusal error
-	data    string
-}
+type unmarshalTextRejects struct{ data string }
 
-func (u *unmarshalTextRejects) UnmarshalText([]byte) error { return u.refusal }
+type unmarshalRefusal string
+
+func (e unmarshalRefusal) Error() string { return string(e) }
+
+func (u *unmarshalTextRejects) UnmarshalText([]byte) error { return unmarshalRefusal("text") }
 
 func (u *unmarshalTextRejects) UnmarshalJSON(data []byte) error {
 	u.data = string(data)
@@ -63,19 +63,16 @@ func (u *unmarshalTextRejects) UnmarshalJSON(data []byte) error {
 }
 
 // unmarshalBothReject refuses every value from either, with an error of its own each.
-type unmarshalBothReject struct {
-	textRefusal error
-	jsonRefusal error
-}
+type unmarshalBothReject struct{}
 
-func (u *unmarshalBothReject) UnmarshalText([]byte) error { return u.textRefusal }
+func (u *unmarshalBothReject) UnmarshalText([]byte) error { return unmarshalRefusal("text") }
 
-func (u *unmarshalBothReject) UnmarshalJSON([]byte) error { return u.jsonRefusal }
+func (u *unmarshalBothReject) UnmarshalJSON([]byte) error { return unmarshalRefusal("json") }
 
 // unmarshalJSONRejects implements only UnmarshalJSON, and refuses.
-type unmarshalJSONRejects struct{ refusal error }
+type unmarshalJSONRejects struct{}
 
-func (u *unmarshalJSONRejects) UnmarshalJSON([]byte) error { return u.refusal }
+func (u *unmarshalJSONRejects) UnmarshalJSON([]byte) error { return unmarshalRefusal("json") }
 
 // unmarshalNeither implements neither.
 type unmarshalNeither struct{}
@@ -104,7 +101,7 @@ func TestUnmarshalTag_Taken(t *testing.T) {
 	})
 
 	t.Run("by UnmarshalJSON, after UnmarshalText refused it", func(t *testing.T) {
-		target := &unmarshalTextRejects{refusal: errors.New("no")}
+		target := &unmarshalTextRejects{}
 
 		taken, err := unmarshalTag(target, "8080")
 
@@ -132,21 +129,21 @@ func TestUnmarshalTag_TextIsAskedFirst(t *testing.T) {
 // UnmarshalText to ask.
 func TestUnmarshalTag_Rejected(t *testing.T) {
 	t.Run("both refuse, so the first rejection is the error", func(t *testing.T) {
-		target := &unmarshalBothReject{textRefusal: errors.New("text"), jsonRefusal: errors.New("json")}
+		target := &unmarshalBothReject{}
 
 		taken, err := unmarshalTag(target, "8080")
 
 		assert.False(t, taken)
-		assert.Same(t, target.textRefusal, err)
+		assert.ErrorIs(t, err, unmarshalRefusal("text"))
 	})
 
 	t.Run("only UnmarshalJSON is there, and refuses", func(t *testing.T) {
-		target := &unmarshalJSONRejects{refusal: errors.New("json")}
+		target := &unmarshalJSONRejects{}
 
 		taken, err := unmarshalTag(target, "8080")
 
 		assert.False(t, taken)
-		assert.Same(t, target.refusal, err)
+		assert.ErrorIs(t, err, unmarshalRefusal("json"))
 	})
 }
 

@@ -3,6 +3,7 @@ package defaults
 import (
 	"encoding"
 	"encoding/json"
+	"reflect"
 )
 
 // unmarshalTag offers value to target's own unmarshalers, UnmarshalText first and UnmarshalJSON
@@ -17,8 +18,8 @@ import (
 // when neither was offered anything.
 //
 // target is what an unmarshaler is implemented on, so the caller passes a pointer to the value rather
-// than the value. Taking that rather than a reflect.Value keeps reflect out of the contract, and
-// leaves the caller making field.Addr().Interface() once for both type assertions rather than twice.
+// than the value. The value starts at zero. When an unmarshaler rejects the tag, discard any
+// partial writes so that the next parser starts from the same zero value.
 func unmarshalTag(target any, value string) (bool, error) {
 	var textErr, jsonErr error
 
@@ -27,6 +28,7 @@ func unmarshalTag(target any, value string) (bool, error) {
 		if textErr = asText.UnmarshalText([]byte(value)); textErr == nil {
 			return true, nil
 		}
+		reflect.ValueOf(target).Elem().SetZero()
 	}
 
 	asJSON, ok := target.(json.Unmarshaler)
@@ -34,6 +36,7 @@ func unmarshalTag(target any, value string) (bool, error) {
 		if jsonErr = asJSON.UnmarshalJSON([]byte(value)); jsonErr == nil {
 			return true, nil
 		}
+		reflect.ValueOf(target).Elem().SetZero()
 	}
 
 	// UnmarshalText is offered the value first, so if both rejected it, its rejection is reported.
