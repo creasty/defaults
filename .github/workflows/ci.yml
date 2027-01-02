@@ -17,6 +17,9 @@ concurrency:
 jobs:
   test:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # for the Codecov upload
     strategy:
       fail-fast: false
       matrix:
@@ -44,7 +47,8 @@ jobs:
       - uses: codecov/codecov-action@v7
         with:
           files: ./coverage.out
-          token: ${{ secrets.CODECOV_TOKEN }}
+          # Not a token: runs Dependabot triggers cannot read the repository's Actions secrets.
+          use_oidc: true
           fail_ci_if_error: true
       - name: Run every benchmark once
         run: make bench-smoke
