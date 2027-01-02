@@ -72,6 +72,6 @@ jobs:
         with:
           go-version: stable
           cache-dependency-path: go.sum
-      - uses: golangci/golangci-lint-action@v9
+      - uses: golangci/golangci-lint-action@v10
         with:
           version: v2.15
