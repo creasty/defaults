@@ -117,7 +117,8 @@ durations only for `time.Duration` itself would stop such types from taking `"10
 ### Unmarshalers
 
 The precedence of `UnmarshalText` and `UnmarshalJSON` over `SetDefaults` covers a tag handed to
-them and taken. A tag they reject is parsed by the field's kind instead, so a struct parsed that way
+them and taken. Partial writes from a rejecting unmarshaler are discarded before trying the next
+parser. A tag they reject is parsed by the field's kind instead, so a struct parsed that way
 gets its own field tags and `SetDefaults` as usual. `{}` and `[]` are never handed to `UnmarshalJSON`
 directly: `{}` allocates an empty struct or map and `[]` an empty slice, while `[]` on a struct or map
 and `{}` on a slice are parsed through `encoding/json`, which may call `UnmarshalJSON` on the way
